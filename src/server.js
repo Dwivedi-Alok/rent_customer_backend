@@ -6,13 +6,42 @@ const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const customerRoutes = require('./routes/customerRoutes');
 
+function buildCorsOriginHandler() {
+  const configured = (process.env.CLIENT_ORIGIN || '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (configured.includes('*')) {
+    return true;
+  }
+
+  const allowed = new Set([
+    ...configured,
+    'http://localhost:5173',
+    'http://localhost:5174',
+    'http://localhost:5175',
+    'http://localhost:5176',
+    'https://rentadminfrontend-mu.vercel.app',
+  ]);
+
+  return (origin, callback) => {
+    if (!origin) return callback(null, true);
+    const normalized = origin.trim().replace(/\/+$/, '');
+    if (allowed.has(normalized) || /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalized)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  };
+}
+
 function createApp() {
   const app = express();
 
   app.use(helmet());
   app.use(
     cors({
-      origin: process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(',') : true,
+      origin: buildCorsOriginHandler(),
       credentials: true,
     })
   );
